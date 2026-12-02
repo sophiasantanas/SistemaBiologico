@@ -1,30 +1,56 @@
-# -*- coding: utf-8 -*-
+"""
+    Passe um SistemaEDO para o construir_ode, essa função é uma camada de tradução para o gerador
+    funcionar com a função do xandão. Ela cria uma função com todos os parametros necessários.
 
+    Obs.: Os parametros ainda precisam ser fornecidos para a criação do sistema em gera_sistema()
+    de gerador_edos.py.
+
+    Passe a função retornada para solveSystem e depois é só salvar e plotar.
+"""
+ 
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
-
-def ode_system(t, u, constants):
+ 
+# ---------------------------------------------------------------- ODE
+def construir_ode(sistema):
     """
-    system of first order differential equations
-    t: discrete time step value
-    y: state vector (vetor das variaveis/populacoes do modelo)
+    Transforma o SistemaEDO em uma função f(t, u, constants) compatível com rk4/euler.
+    Tudo que dá pra resolver antes da simulação (índices, valores das constantes)
+    é resolvido aqui, para o laço de integração ficar rápido.
     """
-    r1 = constants[0]
-    r2 = constants[1]
-    w11 = constants[2]
-    w12 = constants[3]
-    w22 = constants[4]
-    w21 = constants[5]
-
-    N1 = u[0]
-    N2 = u[1]
-    
-    dN1dt = r1*N1*(1 - w11*N1 - w21*N2) 
-    dN2dt = r2*N2*(1 - w22*N2 - w12*N1) 
-    
-    return np.array([dN1dt, dN2dt])
-
+    idx = {v: i for i, v in enumerate(sistema.variaveis)}
+    p = sistema.parametros
+ 
+    # cada termo vira: (eq, sinal, rate, [idx fatores], [idx pos], [(K, idx neg)])
+    termos = []
+    for eq in sistema.equacoes:
+        for t in eq.termos:
+            termos.append((
+                idx[eq.variavel],
+                t.sinal,
+                p[t.rate],
+                [idx[v] for v in t.fatores],
+                [idx[v] for v in t.pos],
+                [(p[k], idx[n]) for n, k in t.neg.items()],
+            ))
+ 
+    def ode_system(t, u, constants=None):
+        du = np.zeros(len(u))
+        for eq, sinal, rate, fatores, pos, neg in termos:
+            valor = sinal * rate
+            for i in fatores:
+                valor *= u[i]
+            for i in pos:
+                valor *= u[i]
+            for K, i in neg:
+                valor /= (1.0 + K * u[i])
+            du[eq] += valor
+        return du
+ 
+    return ode_system
+ 
+ 
 def rk4(f, tk, _uk, _dt=0.01, **kwargs):
     """
     single-step fourth-order numerical integration (RK4) method
@@ -40,10 +66,10 @@ def rk4(f, tk, _uk, _dt=0.01, **kwargs):
     k2 = f(tk + _dt / 2, _uk + (k1 * (_dt / 2)), **kwargs)
     k3 = f(tk + _dt / 2, _uk + (k2 * (_dt / 2)), **kwargs)
     k4 = f(tk + _dt, _uk + (k3 * _dt), **kwargs)
-
+ 
     # return an average of the derivative over tk, tk + dt
     return _uk + (_dt / 6) * (k1 + (2 * k2) + (2 * k3) + k4)
-
+ 
 def euler(f, tk, _uk, _dt=0.001, **kwargs):
     """
     single-step explicit method
@@ -57,23 +83,14 @@ def euler(f, tk, _uk, _dt=0.001, **kwargs):
     derivada = f(tk, _uk, **kwargs)
     print(derivada)
     return _uk + _dt*derivada
-
-def solveSystem(time, dt, y0, method):
-    global parameters
-    t = 0
-    yk = y0
+ 
+def solveSystem(f, time, dt, y0, method="rk4"):
+    passo = rk4 if method == "rk4" else euler
+    yk = np.array(y0, dtype=float)
     state = []
-
-    if method == "euler":
-        for t in time:
-            state.append(yk)
-            yk = euler(ode_system, t, yk, dt, constants=parameters)
-
-    elif method == "rk4":
-        for t in time:
-            state.append(yk)
-            yk = rk4(ode_system, t, yk, dt, constants=parameters)
-
+    for t in time:
+        state.append(yk)
+        yk = passo(f, t, yk, dt)
     return np.array(state)
 
 def save(time, state, names):
@@ -92,16 +109,3 @@ def plot(time, state, names):
     fig.savefig('competicao.png', format='png')
     plt.show()
 
-if __name__ == "__main__":
-    global parameters
-    names = ['N1', 'N2']
-    dt = 0.01
-    tfinal = 100
-    time = np.arange(0, tfinal + dt, dt)
-    initial_condition = np.array([0.2,0.5])     
-    #r1, r2, w11, w12, w22, w21
-    parameters = [0.4, 0.3, 1., 1.2, 1., 1.]
-
-    result = solveSystem(time, dt, initial_condition, "rk4")
-    save(time, result, names)
-    plot(time, result, names)
