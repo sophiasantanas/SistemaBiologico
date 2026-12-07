@@ -1,0 +1,14 @@
+{
+  "constantes": {
+    "r_S": 0.2,
+    "k_diff": 0.3,
+    "k_inh": 0.4,
+    "r_R": 0.1,
+    "d_P": 0.2
+  },
+  "condicoes_iniciais": {
+    "S": 1.0,
+    "P": 3.0,
+    "R": 1.5
+  }
+}

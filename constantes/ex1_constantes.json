@@ -1,0 +1,10 @@
+{
+  "constantes": {
+    "k1": 0.3,
+    "d_B": 0.1
+  },
+  "condicoes_iniciais": {
+    "A": 10.0,
+    "B": 0.0
+  }
+}
