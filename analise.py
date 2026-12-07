@@ -253,14 +253,37 @@ def classificar_crescimento_infinito(g: Grafo) -> dict[str, Classificacao]:
     celulasReduzidas = _reduziveis(g, celulasExtintas)
 
     for v in g.vertices:
-        if v in celulasExtintas or not crescimento[v]:
-            classificacao[v] = "limitado"
+        if v in celulasExtintas:
+            classe = "extinguivel"
+        elif not crescimento[v]:
+            classe = "limitado"
         elif v in celulasReduzidas:
-            classificacao[v] = "condicional"
+            classe = "condicional"
         else:
-            classificacao[v] = "ilimitado"
+            classe = "ilimitado"
+
+        classificacao[v] = Classificacao(
+            variavel=v,
+            classe=classe,
+            causas=crescimento[v],
+        )
 
     return classificacao
+
+def calcular_metrica_influencia(g: Grafo) -> dict[str, int]:
+    influencia : dict[str, int] = {}
+    for v in g.vertices:
+        moduladorSomador = sum(1 for a in g.arestas if v in a.pos or v in a.neg)
+        influenciaSomador = sum(1 for a in g.arestas if v == a.origem)
+        influencia[v] = moduladorSomador + influenciaSomador
+    
+    return influencia
+
+def calcular_maior_influencia(influencia : dict[str, int]) -> list[str, int]:
+    maiorValor = max(influencia.values())
+    maisInfluentes = [(v, valor) for v, valor in influencia.items() if valor == maiorValor]
+
+    return maisInfluentes    
 
 def loops_de_eleminacao(g: Grafo) -> dict[str, list[Causa]]:
     E = _extintas(g)
