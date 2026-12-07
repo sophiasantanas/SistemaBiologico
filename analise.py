@@ -219,10 +219,48 @@ def efeitos_nocaute(g: Grafo) -> dict[str, RelatorioNocaute]:
     return resultado
 
 def loops_de_crescimento(g: Grafo) -> dict[str, list[Causa]]:
-    pass
+    causas: dict[str, list[Causa]] = {v: [] for v in g.vertices}
+    
+    for a in g.arestas:
+        if a.laco() and a.tipo == '+':
+            tempCausa = Causa("auto-estímulo", [a], _texto_aresta(a))
+            causas[a.origem].append(tempCausa)
 
-def classificar_crescimento(g: Grafo) -> dict[str, Classificacao]:
-    pass
+    for ciclo in g.ciclos():
+        if len(ciclo) > 1:
+            numArestasNegativas = sum(1 for a in ciclo if a.tipo == '-')
+            if numArestasNegativas%2 == 0:
+                texto = g.caminho_texto(ciclo)
+                for a in ciclo:
+                    tempCausa = Causa("ciclo", ciclo, texto)
+                    causas[a.origem].append(tempCausa)
+    flag = True
+    while flag:
+        flag = False
+        for a in g.arestas:
+            if not a.laco() and a.tipo in {"+", "-+"} and causas[a.origem] and not causas[a.destino]:
+                tempCausa = Causa("propagação", [a], _texto_aresta(a))
+                causas[a.destino].append(tempCausa)
+                flag = True
+
+    return causas
+
+def classificar_crescimento_infinito(g: Grafo) -> dict[str, Classificacao]:
+    classificacao: dict[str, str] = {}
+
+    crescimento = loops_de_crescimento(g)
+    celulasExtintas = _extintas(g)
+    celulasReduzidas = _reduziveis(g, celulasExtintas)
+
+    for v in g.vertices:
+        if v in celulasExtintas or not crescimento[v]:
+            classificacao[v] = "limitado"
+        elif v in celulasReduzidas:
+            classificacao[v] = "condicional"
+        else:
+            classificacao[v] = "ilimitado"
+
+    return classificacao
 
 def loops_de_eleminacao(g: Grafo) -> dict[str, list[Causa]]:
     E = _extintas(g)
